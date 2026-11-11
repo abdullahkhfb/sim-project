@@ -44,11 +44,29 @@ add_library(clinic STATIC
 target_link_libraries(clinic PUBLIC core)
 
 # ---------------------------------------------------------------------------
+# store: Electric Appliance Store problem model.
+# ---------------------------------------------------------------------------
+add_library(store STATIC
+  src/store/store_config.cc
+  src/store/store_experiment.cc
+  src/store/store_simulation.cc
+)
+target_link_libraries(store PUBLIC core)
+
+# ---------------------------------------------------------------------------
+# io: Input/Output utilities (CSV export).
+# ---------------------------------------------------------------------------
+add_library(io STATIC
+  src/io/csv_export.cc
+)
+target_link_libraries(io PUBLIC clinic store)
+
+# ---------------------------------------------------------------------------
 # cli: headless runner. Produces everything in results/.
 # ---------------------------------------------------------------------------
 add_executable(cli src/cli/main.cc)
-# Link against clinic, which automatically pulls in core.
-target_link_libraries(cli PRIVATE clinic) 
+# Link against io, which automatically pulls in clinic, store, and core.
+target_link_libraries(cli PRIVATE io)
 
 # Force MinGW/GCC to build a console app, not a Windows GUI app.
 set_target_properties(cli PROPERTIES WIN32_EXECUTABLE FALSE)
@@ -58,7 +76,7 @@ set_target_properties(cli PROPERTIES WIN32_EXECUTABLE FALSE)
 # ---------------------------------------------------------------------------
 # enable_testing()
 # add_executable(test_main tests/test_main.cc tests/test_core.cc)
-# target_link_libraries(test_main PRIVATE clinic)
+# target_link_libraries(test_main PRIVATE clinic store)
 # add_test(NAME test_main COMMAND test_main)
 
 # ---------------------------------------------------------------------------
