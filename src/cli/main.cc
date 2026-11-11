@@ -1,54 +1,68 @@
-#include <cstddef>
-#include <cstdio>
-#include <vector>
+// src/cli/main.cc
 
-#include "core/discrete_distribution.h"
-#include "core/random.h"
+#include <iomanip>
+#include <iostream>
 
-namespace {
+#include "clinic/clinic_config.h"
+#include "clinic/clinic_experiment.h"
 
-void ReportSampleStatistics(const core::DiscreteDistribution& dist, core::Random& rng, int samples) {
-  
-  const auto& values = dist.values();
-  std::vector<int> counts(values.size(), 0);
-  double sum = 0.0;
-  for (int i = 0; i < samples; ++i) {
-    
-    const double v = dist.Sample(rng);
-    sum += v;
+namespace
+{
 
-    for (std::size_t j = 0; j < values.size(); ++j) {
-      if (values[j] == v) {
-        ++counts[j];
-        break;
-      }
-    }
+  /// @brief Prints a metric with its mean and 95% confidence interval.
+  /// @param name The name of the metric.
+  /// @param sum The aggregated WelfordSum containing the data.
+  void PrintMetric(const char *name, const core::WelfordSum &sum)
+  {
+    std::cout << std::left << std::setw(24) << name << " | "
+              << std::right << std::setw(8) << std::fixed << std::setprecision(2)
+              << sum.mean() << " ± " << sum.ConfidenceInterval95() << "\n";
   }
-  std::printf("%8s %14s %14s\n", "value", "theoretical", "empirical");
 
-  for (std::size_t j = 0; j < values.size(); ++j) {
-    
-    const double theoretical = dist.probabilities()[j];
-    
-    const double empirical =
-       
-    static_cast<double>(counts[j]) / static_cast<double>(samples);
-    
-    std::printf("%8.2f %14.4f %14.4f\n", values[j], theoretical, empirical);
-  }
-  
-  const double sampled_mean = sum / static_cast<double>(samples);
-  std::printf("Theoretical mean: %.4f\n", dist.theoretical_mean());
-  std::printf("Sampled mean:     %.4f\n", sampled_mean);
-}
+} // namespace
 
-}  // namespace
+/// @brief Entry point for the headless CLI runner.
+int main()
+{
+  std::cout << "=== Clinic Simulation: 30 Replications ===\n";
+  std::cout << "Run Length: 480 minutes (8 hours)\n";
+  std::cout << "Mode: Exact PDF Tables\n\n";
 
-int main() {
-  const core::DiscreteDistribution interarrival({2.0, 5.0, 7.0},
-                                                {0.15, 0.25, 0.60});
-  core::Random rng(42);
-  std::printf("Clinic Table 1 (inter-arrival times, 100000 samples)\n");
-  ReportSampleStatistics(interarrival, rng, 100000);
+  // 1. Create the configuration using PDF tables (randomize = false).
+  clinic::ClinicConfig config = clinic::MakeDefaultConfig(42, false);
+
+  // 2. Create the experiment runner with base seed 100.
+  clinic::ClinicExperiment experiment(config, 100);
+
+  // 3. Run 30 replications of 8-hour (480 min) shifts.
+  clinic::ClinicAggregate agg = experiment.Run(30, 480.0);
+
+  // 4. Print the aggregated results.
+  std::cout << "Metric                   |  Mean ± 95% CI\n";
+  std::cout << "-------------------------|------------------\n";
+
+  PrintMetric("Total Patients", agg.total_patients);
+  PrintMetric("Balked Patients", agg.balked_count);
+  std::cout << "\n";
+
+  PrintMetric("Exam Middle-Age", agg.exam_middle);
+  PrintMetric("Exam Elderly", agg.exam_elderly);
+  std::cout << "\n";
+
+  PrintMetric("Wait Nurse Middle", agg.wait_nurse_middle);
+  PrintMetric("Wait Nurse Elderly", agg.wait_nurse_elderly);
+  PrintMetric("Wait Doctor Middle", agg.wait_doctor_middle);
+  PrintMetric("Wait Doctor Elderly", agg.wait_doctor_elderly);
+  std::cout << "\n";
+
+  PrintMetric("Max Q Nurse", agg.max_queue_nurse);
+  PrintMetric("Max Q Doc A", agg.max_queue_doctor_a);
+  PrintMetric("Max Q Doc B", agg.max_queue_doctor_b);
+  std::cout << "\n";
+
+  PrintMetric("Idle Nurse (%)", agg.idle_nurse);
+  PrintMetric("Idle Doc A (%)", agg.idle_doctor_a);
+  PrintMetric("Idle Doc B (%)", agg.idle_doctor_b);
+
   return 0;
 }
