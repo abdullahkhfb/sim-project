@@ -1,41 +1,49 @@
-// src/core/discrete_distribution.cc
-
 #include "core/discrete_distribution.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <stdexcept>
 #include <utility>
+#include <vector>
+
+#include "core/check.h"
 
 namespace core {
 
-DiscreteDistribution::DiscreteDistribution(
-    
-    std::vector<double> values, std::vector<double> probabilities) 
-    : values_(std::move(values)), probabilities_(std::move(probabilities)) {
+namespace {
 
-  if (values_.empty() || values_.size() != probabilities_.size()) {
-    throw std::invalid_argument(
-        "DiscreteDistribution: mismatched value/probability list");
+constexpr double kProbabilityTolerance = 1e-6;
+
+}  // namespace
+
+bool DiscreteDistribution::IsValid(const std::vector<double>& values,
+                                   const std::vector<double>& probabilities) {
+  if (values.empty() || values.size() != probabilities.size()) {
+    return false;
   }
-
-  cdf_.reserve(probabilities_.size());
-  double running_probability = 0.0;
-  for (std::size_t i = 0; i < probabilities_.size(); ++i) {
-    if (probabilities_[i] < 0.0) {
-      throw std::invalid_argument(
-          "DiscreteDistribution: negative probability");
+  double sum = 0.0;
+  for (double probability : probabilities) {
+    if (probability < 0.0) {
+      return false;
     }
-    running_probability += probabilities_[i];
-    cdf_.push_back(running_probability);
+    sum += probability;
+  }
+  return std::abs(sum - 1.0) <= kProbabilityTolerance;
+}
+
+DiscreteDistribution::DiscreteDistribution(std::vector<double> values,
+                                           std::vector<double> probabilities)
+    : values_(std::move(values)), probabilities_(std::move(probabilities)) {
+  if (!IsValid(values_, probabilities_)) {
+    Die("DiscreteDistribution: invalid value/probability table");
   }
 
-  // Use a tolerance because floating-point addition is not exact.
-  if (std::abs(running_probability - 1.0) > 1e-6) {
-    throw std::invalid_argument(
-        "DiscreteDistribution: probabilities must sum to 1");
+  double running_sum = 0.0;
+  for (double probability : probabilities_) {
+    running_sum += probability;
+    cdf_.push_back(running_sum);
   }
+  cdf_.back() = 1.0;
 
   for (std::size_t i = 0; i < values_.size(); ++i) {
     theoretical_mean_ += values_[i] * probabilities_[i];
@@ -47,21 +55,23 @@ DiscreteDistribution::DiscreteDistribution(
 }
 
 double DiscreteDistribution::Sample(Random& rng) const {
-  
-    const double u = rng.Uniform01();
+  const double u = rng.Uniform01();
+  // upper_bound gives the half-open buckets [cdf[i-1], cdf[i]).
+  const auto it = std::upper_bound(cdf_.begin(), cdf_.end(), u);
+  return values_[static_cast<std::size_t>(it - cdf_.begin())];
+}
 
-  // upper_bound ensures half-open interval semantics [cdf[j-1], cdf[j]).
-  // lower_bound would incorrectly include the boundary in the lower bucket.
-  auto it = std::upper_bound(cdf_.begin(), cdf_.end(), u);
-
-  std::size_t index = static_cast<std::size_t>(it - cdf_.begin());
-
-  // Guard against floating-point edge cases where u is extremely close to 1.
-  if (index >= values_.size()) {
-    index = values_.size() - 1;
+std::vector<double> RandomProbabilities(int size, Random& rng) {
+  std::vector<double> probabilities(size);
+  double sum = 0.0;
+  for (double& probability : probabilities) {
+    probability = rng.Uniform(0.1, 1.0);
+    sum += probability;
   }
-
-  return values_[index];
+  for (double& probability : probabilities) {
+    probability /= sum;
+  }
+  return probabilities;
 }
 
 }  // namespace core

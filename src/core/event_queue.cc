@@ -1,42 +1,42 @@
-// src/core/event_queue.cc
-
 #include "core/event_queue.h"
 
-#include <stdexcept>
 #include <utility>
 
-namespace core
-{
+#include "core/check.h"
 
-    void EventQueue::Schedule(Event event)
-    {
-        event.sequence = next_sequence_++;
-        queue_.push(std::move(event));
-    }
+namespace core {
 
-    Event EventQueue::PopNext()
-    {
-        if (queue_.empty())
-        {
-            throw std::out_of_range("EventQueue::PopNext called on empty queue");
-        }
-        Event next = queue_.top();
-        queue_.pop();
-        return next;
-    }
+bool EventQueue::Later::operator()(const Event& lhs, const Event& rhs) const {
+  if (lhs.time != rhs.time) {
+    return lhs.time > rhs.time;
+  }
+  if (lhs.priority != rhs.priority) {
+    return lhs.priority > rhs.priority;
+  }
+  return lhs.sequence > rhs.sequence;
+}
 
-    double EventQueue::PeekNextTime() const
-    {
-        if (queue_.empty())
-        {
-            throw std::out_of_range("EventQueue::PeekNextTime called on empty queue");
-        }
-        return queue_.top().time;
-    }
+void EventQueue::Schedule(Event event) {
+  event.sequence = next_sequence_++;
+  queue_.push(std::move(event));
+}
 
-    bool EventQueue::IsEmpty() const
-    {
-        return queue_.empty();
-    }
+Event EventQueue::PopNext() {
+  if (queue_.empty()) {
+    Die("EventQueue::PopNext called on an empty queue");
+  }
+  Event next = queue_.top();
+  queue_.pop();
+  return next;
+}
 
-} // namespace core
+double EventQueue::PeekNextTime() const {
+  if (queue_.empty()) {
+    Die("EventQueue::PeekNextTime called on an empty queue");
+  }
+  return queue_.top().time;
+}
+
+bool EventQueue::IsEmpty() const { return queue_.empty(); }
+
+}  // namespace core

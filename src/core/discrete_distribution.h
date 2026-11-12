@@ -1,64 +1,52 @@
-// src/core/discrete_distribution.h
-//
-// samples from a discrete distribution defined by a probability table, and
-// reports the theoretical mean and variance for validation against the
-// sampled mean. 
+// Discrete distributions defined by a probability table.
 
 #ifndef MODSIM_CORE_DISCRETE_DISTRIBUTION_H_
 #define MODSIM_CORE_DISCRETE_DISTRIBUTION_H_
 
-#include <cstddef>
 #include <vector>
 
 #include "core/random.h"
 
 namespace core {
 
-/// @brief samples from a discrete empirical distribution.
+// Where the probabilities of a model's tables come from.
+enum class ProbabilitySource {
+  kSpecification,  // The tables given in the project description.
+  kRandom,         // Weights drawn from a seeded generator.
+};
 
+// Samples from a table of outcomes and their probabilities and reports the
+// theoretical mean and variance of that table.
 class DiscreteDistribution {
  public:
- 
-  /// @brief Constructs from a table of outcomes and probabilities.
-  /// @param values The discrete outcomes (e.g., {2.0, 5.0, 7.0}).
-  /// @param probabilities The corresponding probabilities. Must sum to 1.
-  /// @throws std::invalid_argument if sizes differ, a probability is
-  ///     negative, or the probabilities do not sum to 1 within 1e-6.
- 
+  // Returns true if the table is non-empty, both lists have the same size, no
+  // probability is negative and the probabilities sum to 1 within 1e-6.
+  static bool IsValid(const std::vector<double>& values,
+                      const std::vector<double>& probabilities);
+
+  // Terminates the program unless IsValid(values, probabilities).
   DiscreteDistribution(std::vector<double> values,
                        std::vector<double> probabilities);
 
-  /// @brief Draws one sample using the supplied generator.
-  /// @param rng The random number generator to draw from.
-  /// @return one of the values from the original table.
-  
+  // Draws one of the outcomes using `rng`.
   double Sample(Random& rng) const;
 
-  /// @brief Returns the theoretical mean of the distribution.
-  /// @return The expected value, computed as sum(value * probability).
- 
   double theoretical_mean() const { return theoretical_mean_; }
-
-  /// @brief returns the theoretical variance.
-  /// @return the variance.
-  
   double theoretical_variance() const { return theoretical_variance_; }
-
-  /// @brief Returns the outcome values, in the order they were supplied.
-  
   const std::vector<double>& values() const { return values_; }
-
-  /// @brief Returns the probabilities, in the order they were supplied.
-  
   const std::vector<double>& probabilities() const { return probabilities_; }
 
  private:
-  std::vector<double> values_;         ///< the raw outcomes.
-  std::vector<double> probabilities_;  ///< the raw probabilities.
-  std::vector<double> cdf_;            ///< cumulative probabilities.
-  double theoretical_mean_ = 0.0;      ///< sum(value * probability).
-  double theoretical_variance_ = 0.0;  ///< sum(probability * (value - mean)^2).
+  std::vector<double> values_;
+  std::vector<double> probabilities_;
+  std::vector<double> cdf_;
+  double theoretical_mean_ = 0.0;
+  double theoretical_variance_ = 0.0;
 };
+
+// Returns `size` strictly positive probabilities summing to 1, built from
+// weights drawn uniformly from [0.1, 1) with `rng`.
+std::vector<double> RandomProbabilities(int size, Random& rng);
 
 }  // namespace core
 

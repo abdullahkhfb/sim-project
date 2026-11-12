@@ -1,4 +1,4 @@
-// src/store/store_experiment.h
+// Replications of the store simulation and sweeps over inventory policies.
 
 #ifndef MODSIM_STORE_STORE_EXPERIMENT_H_
 #define MODSIM_STORE_STORE_EXPERIMENT_H_
@@ -9,49 +9,48 @@
 #include "core/statistics.h"
 #include "store/store_config.h"
 
-namespace store
-{
+namespace store {
 
-    /// @brief holds the average result for a single policy combination.
-    struct SweepPoint
-    {
-        int n;
-        int mA;
-        int mB;
-        double mean_profit;
-        double ci95_profit;
-    };
+// The sampled demands and lead times pool every sample of every replication;
+// every other WelfordSum holds one observation per replication.
+struct StoreAggregate {
+  core::WelfordSum profit;
+  core::WelfordSum ending_inventory_a;
+  core::WelfordSum ending_inventory_b;
+  core::WelfordSum lost_sales_a;
+  core::WelfordSum lost_sales_b;
+  core::WelfordSum demand_a;
+  core::WelfordSum demand_b;
+  core::WelfordSum lead_time;
+};
 
-    /// @brief runs a grid search over different policy parameters.
+struct SweepPoint {
+  StorePolicy policy;
+  double mean_profit;
+  double ci95_profit;
+};
 
-    class StoreExperiment
-    {
-    public:
-        /// @brief constructs the experiment.
-        /// @param config the base store configuration.
-        /// @param base_seed the starting seed for the replications.
+class StoreExperiment {
+ public:
+  StoreExperiment(StoreConfig config, uint64_t base_seed);
 
-        StoreExperiment(StoreConfig config, std::uint64_t base_seed);
+  // Runs `replications` simulations of `run_days` days under `policy`,
+  // replication r seeded with base_seed + r.
+  StoreAggregate Run(const StorePolicy& policy, int replications,
+                     int run_days) const;
 
-        /// @brief runs the parameter sweep.
-        /// @param n_values a list of review periods to test.
-        /// @param a_values a list of order quantities for a to test.
-        /// @param b_values a list of order quantities for b to test.
-        /// @param replications the number of runs per combination.
-        /// @param run_days The length of each run.
-        /// @return a vector of results, one for each combination.
+  // Runs every combination of the given review periods and order-up-to
+  // levels. Every combination uses the same seeds.
+  std::vector<SweepPoint> RunSweep(const std::vector<int>& review_periods,
+                                   const std::vector<int>& order_up_to_a,
+                                   const std::vector<int>& order_up_to_b,
+                                   int replications, int run_days) const;
 
-        std::vector<SweepPoint> RunSweep(const std::vector<int> &n_values,
-                                         const std::vector<int> &a_values,
-                                         const std::vector<int> &b_values,
-                                         int replications,
-                                         int run_days);
+ private:
+  StoreConfig config_;
+  uint64_t base_seed_;
+};
 
-    private:
-        StoreConfig config_;
-        std::uint64_t base_seed_;
-    };
+}  // namespace store
 
-} // namespace store
-
-#endif // MODSIM_STORE_STORE_EXPERIMENT_H_
+#endif  // MODSIM_STORE_STORE_EXPERIMENT_H_

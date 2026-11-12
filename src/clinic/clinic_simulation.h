@@ -1,12 +1,12 @@
-// src/clinic/clinic_simulation.h
-//
-// defines the discrete-event simulation model for the clinic.
+// Discrete-event model of the medical clinic.
 
 #ifndef MODSIM_CLINIC_CLINIC_SIMULATION_H_
 #define MODSIM_CLINIC_CLINIC_SIMULATION_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <vector>
 
 #include "clinic/clinic_config.h"
 #include "core/event_queue.h"
@@ -14,133 +14,115 @@
 #include "core/random.h"
 #include "core/statistics.h"
 
-namespace clinic
-{
+namespace clinic {
 
-    /// @brief Represents a single patient traversing the clinic.
-    struct Patient
-    {
-        std::uint64_t id = 0;                       ///< unique patient identifier.
-        PatientType type = PatientType::kMiddleAge; ///< middle-age or elderly.
-        double arrival_time = 0.0;                  ///< time patient entered.
-        double nurse_start_time = 0.0;              ///< time nurse began vitals.
-        double nurse_end_time = 0.0;                ///< time nurse finished vitals.
-        double doctor_start_time = 0.0;             ///< time doctor began exam.
-        double doctor_end_time = 0.0;               ///< time doctor finished exam.
-    };
+struct Patient {
+  uint64_t id = 0;
+  PatientType type = PatientType::kMiddleAge;
+  double queue_entry_time = 0.0;  // When the patient joined the current queue.
+  double total_wait = 0.0;        // Queueing time accumulated so far.
+  bool balk_decided = false;      // The balking draw has already been made.
+};
 
-    /// @brief identifiers for the two doctors in the clinic.
+// Counts of patients that have left a queue, by serving or by balking.
+struct QueueStats {
+  int max_length = 0;  // Patients waiting, not counting the one in service.
+  int exits = 0;
+  int exits_after_waiting = 0;
 
-    enum class DoctorId
-    {
-        kDoctorA, ///< first doctor (primarily middle-age patients).
-        kDoctorB, ///< second doctor (primarily elderly patients).
-    };
+  double ProbabilityOfWaiting() const;
+};
 
-    /// @brief accumulates all performance measures.
-    struct ClinicStats
-    {
-        // Q1: average examination time.
-        core::WelfordSum exam_time_middle;
-        core::WelfordSum exam_time_elderly;
+struct ClinicStats {
+  core::WelfordSum interarrival;
+  core::WelfordSum nurse_service_middle_age;
+  core::WelfordSum nurse_service_elderly;
+  core::WelfordSum exam_time_middle_age;
+  core::WelfordSum exam_time_elderly;
 
-        // Q2: average waiting time in the queues.
-        core::WelfordSum wait_nurse_middle;
-        core::WelfordSum wait_nurse_elderly;
-        core::WelfordSum wait_doctor_middle;
-        core::WelfordSum wait_doctor_elderly;
+  core::WelfordSum wait_nurse_middle_age;
+  core::WelfordSum wait_nurse_elderly;
+  core::WelfordSum wait_doctor_middle_age;
+  core::WelfordSum wait_doctor_elderly;
+  // Nurse plus doctor waiting, recorded when the examination starts.
+  core::WelfordSum wait_total_middle_age;
+  core::WelfordSum wait_total_elderly;
+  core::WelfordSum wait_total_all;
 
-        // Q3: maximum queue length.
-        int max_queue_nurse = 0;
-        int max_queue_doctor_a = 0;
-        int max_queue_doctor_b = 0;
+  QueueStats nurse_queue;
+  QueueStats doctor_a_queue;  // Middle-age patients waiting for a doctor.
+  QueueStats doctor_b_queue;  // Elderly patients waiting for doctor B.
 
-        // Q4: probability that patients wait in each queue.
-        int arrivals_nurse = 0;
-        int waits_nurse = 0;
+  core::TimeAverage nurse_idle{1.0};
+  std::vector<core::TimeAverage> doctor_idle;  // Indexed from doctor A.
 
-        // Q5: portion of idle time.
-        core::TimeAverage nurse_idle;
-        core::TimeAverage doctor_a_idle;
-        core::TimeAverage doctor_b_idle;
+  int total_patients = 0;
+  int balked_count = 0;
+};
 
-        // general metrics.
-        int balked_count = 0;
-        int total_patients = 0;
-    };
+class ClinicSimulation {
+ public:
+  ClinicSimulation(ClinicConfig config, uint64_t seed);
 
-    /// @brief the discrete-event simulation engine for the clinic.
+  // Schedules the random arrival process, with the first arrival at time 0.
+  void Start();
 
-    class ClinicSimulation
-    {
-    public:
-        /// @brief constructs the simulation.
-        /// @param config the clinic configuration.
-        /// @param seed the seed for the simulation's rng.
-        explicit ClinicSimulation(ClinicConfig config, std::uint64_t seed);
+  // Schedules one arrival of the given type. Used instead of Start() to drive
+  // the model with a fixed patient sequence.
+  void ScheduleArrival(double time, PatientType type);
 
-        /// @brief schedules the first patient arrival to start the simulation.
-        void Start();
+  // Processes one event. Returns false if there was none.
+  bool Step();
 
-        /// @brief processes exactly one event from the event queue.
-        /// @return true if an event was processed, false if the queue is empty.
-        bool Step();
+  // Processes every event up to and including `end_time`.
+  void Run(double end_time);
 
-        /// @brief runs the simulation until the specified time.
-        /// @param end_time the absolute time to stop the simulation.
-        void Run(double end_time);
+  const ClinicStats& stats() const { return stats_; }
+  double current_time() const { return current_time_; }
 
-        /// @brief returns the collected statistics.
-        const ClinicStats &stats() const { return stats_; }
+ private:
+  // Events at the same time run in this order, so a server that finishes at
+  // time t is free for a patient arriving at t.
+  enum EventPriority {
+    kFinishPriority = 0,
+    kArrivalPriority = 1,
+    kBalkCheckPriority = 2,
+  };
 
-        /// @brief returns the current simulation time.
-        double current_time() const { return current_time_; }
+  void ScheduleNextArrival(double delay);
+  void HandleRandomArrival();
+  void HandleArrival(Patient patient);
+  void HandleNurseFinish(Patient patient);
+  void HandleDoctorFinish(std::size_t doctor);
+  void HandleBalkCheck(uint64_t patient_id, bool in_nurse_queue);
+  bool TryBalk(std::deque<Patient>& queue, QueueStats& queue_stats,
+               uint64_t patient_id);
 
-    private:
-        /// @brief handles a new patient arriving at the clinic.
-        void HandleArrival(Patient patient);
+  void TryStartNurse();
+  void TryStartDoctors();
+  void StartExam(std::size_t doctor, const Patient& patient);
+  void ScheduleBalkCheck(const Patient& patient, bool in_nurse_queue);
+  void UpdateMaxQueueLengths();
 
-        /// @brief handles a patient finishing with the nurse.
-        void HandleNurseFinish(Patient patient);
+  Patient MakePatient(PatientType type);
 
-        /// @brief handles a doctor finishing an examination.
-        void HandleDoctorFinish(Patient patient, DoctorId doctor);
+  ClinicConfig config_;
+  core::EventQueue queue_;
+  core::Random rng_;
+  ClinicStats stats_;
 
-        /// @brief handles a middle-age patient deciding to balk after 20 mins.
-        void HandleBalk(Patient patient);
+  double current_time_ = 0.0;
+  uint64_t next_patient_id_ = 1;
 
-        /// @brief schedules the next patient arrival using the interarrival dist.
-        void ScheduleNextArrival(double delay);
+  std::deque<Patient> nurse_queue_elderly_;
+  std::deque<Patient> nurse_queue_middle_age_;
+  std::deque<Patient> doctor_a_queue_;
+  std::deque<Patient> doctor_b_queue_;
 
-        /// @brief creates a new patient and sends them to the arrival handler.
-        void ProcessNextArrival();
+  bool nurse_busy_ = false;
+  std::vector<bool> doctor_busy_;
+};
 
-        /// @brief attempts to assign a patient to the nurse if the nurse is free.
-        void TryStartNurse();
+}  // namespace clinic
 
-        /// @brief attempts to assign patients to the doctors if they are free.
-        void TryStartDoctor();
-
-        ClinicConfig config_;    ///< the rules and distributions.
-        core::EventQueue queue_; ///< the fle.
-        core::Random rng_;       ///< the random number generator.
-        ClinicStats stats_;      ///< accumulated metrics.
-
-        double current_time_ = 0.0;         ///< the simulation clock.
-        std::uint64_t next_patient_id_ = 1; ///< counter for unique patient IDs.
-
-        // queue states.
-        std::deque<Patient> nurse_queue_elderly_;    ///< elderly waiting for nurse.
-        std::deque<Patient> nurse_queue_middle_age_; ///< middle-age waiting.
-        std::deque<Patient> doctor_a_queue_;         ///< middle-age for doctor a.
-        std::deque<Patient> doctor_b_queue_;         ///< elderly for doctor b.
-
-        // Server states.
-        bool nurse_busy_ = false;    ///< true if the nurse is occupied.
-        bool doctor_a_busy_ = false; ///< true if Doctor A is occupied.
-        bool doctor_b_busy_ = false; ///< true if Doctor B is occupied.
-    };
-
-} // namespace clinic
-
-#endif // MODSIM_CLINIC_CLINIC_SIMULATION_H_
+#endif  // MODSIM_CLINIC_CLINIC_SIMULATION_H_

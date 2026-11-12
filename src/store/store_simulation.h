@@ -1,84 +1,93 @@
-// src/store/store_simulation.h
-//
-// defines the discrete-event simulation model for the electric appliance store.
+// Discrete-event model of the electric appliance store.
 
 #ifndef MODSIM_STORE_STORE_SIMULATION_H_
 #define MODSIM_STORE_STORE_SIMULATION_H_
 
 #include <cstdint>
-#include <deque>
+#include <vector>
 
 #include "core/event_queue.h"
 #include "core/random.h"
+#include "core/statistics.h"
 #include "store/store_config.h"
 
-namespace store
-{
+namespace store {
 
-    /// @brief represents an order that has been placed but not yet received.
-    struct PendingOrder
-    {
-        int arrival_day = 0;
-        int qty_a = 0;
-        int qty_b = 0;
-    };
+struct PendingOrder {
+  int arrival_day = 0;
+  int quantity_a = 0;
+  int quantity_b = 0;
+};
 
-    /// @brief accumulates performance measures for the store.
-    struct StoreStats
-    {
-        int current_inventory_a = 100;
-        int current_inventory_b = 20;
-        int pending_inventory_a = 0; ///< ordered but not yet arrived.
-        int pending_inventory_b = 0;
+struct StoreStats {
+  double total_profit = 0.0;
+  int days_simulated = 0;
 
-        double total_profit = 0.0;
-        int total_days_simulated = 0;
+  double sum_ending_inventory_a = 0.0;
+  double sum_ending_inventory_b = 0.0;
 
-        // track ending inventory at the end of each day for the average.
-        double sum_ending_inventory_a = 0.0;
-        double sum_ending_inventory_b = 0.0;
+  int units_sold_a = 0;
+  int units_sold_b = 0;
+  int lost_sales_a = 0;
+  int lost_sales_b = 0;
+  int units_ordered_a = 0;
+  int units_ordered_b = 0;
+  int units_received_a = 0;
+  int units_received_b = 0;
 
-        int lost_sales_a = 0;
-        int lost_sales_b = 0;
-    };
+  core::WelfordSum demand_a;
+  core::WelfordSum demand_b;
+  core::WelfordSum lead_time;
 
-    /// @brief the discrete-event simulation engine for the store.
-    class StoreSimulation
-    {
-    public:
-        /// @brief constructs the simulation.
-        /// @param config the store configuration.
-        /// @param seed the seed for the rng.
-        explicit StoreSimulation(StoreConfig config, std::uint64_t seed);
+  // Mean over the simulated days of the inventory at the close of business.
+  double AverageEndingInventoryA() const;
+  double AverageEndingInventoryB() const;
+};
 
-        /// @brief starts the simulation.
-        void Start();
+class StoreSimulation {
+ public:
+  StoreSimulation(StoreConfig config, uint64_t seed);
 
-        /// @brief processes exactly one event.
-        bool Step();
+  // Schedules day 1.
+  void Start();
 
-        /// @brief runs the simulation for the specified number of days.
-        void Run(int num_days);
+  // Processes one event. Returns false if there was none.
+  bool Step();
 
-        /// @brief returns the collected statistics.
-        const StoreStats &stats() const { return stats_; }
+  // Processes every event of days 1 to `num_days`.
+  void Run(int num_days);
 
-    private:
-        void HandleBeginOfDay(int day);
-        void HandleDemand(int day);
-        void HandleEndOfDay(int day);
+  const StoreStats& stats() const { return stats_; }
+  int inventory_a() const { return inventory_a_; }
+  int inventory_b() const { return inventory_b_; }
+  const std::vector<PendingOrder>& pending_orders() const {
+    return pending_orders_;
+  }
 
-        void PlaceOrder(int day);
+ private:
+  // Events of the same day run in this order.
+  enum EventPriority {
+    kBeginOfDayPriority = 0,
+    kDemandPriority = 1,
+    kEndOfDayPriority = 2,
+  };
 
-        StoreConfig config_;
-        core::EventQueue queue_;
-        core::Random rng_;
-        StoreStats stats_;
+  void ScheduleDay(int day);
+  void HandleBeginOfDay(int day);
+  void HandleDemand();
+  void HandleEndOfDay(int day);
+  void PlaceOrder(int day);
 
-        int current_day_ = 0;
-        std::deque<PendingOrder> pending_orders_;
-    };
+  StoreConfig config_;
+  core::EventQueue queue_;
+  core::Random rng_;
+  StoreStats stats_;
 
-} // namespace store
+  int inventory_a_;
+  int inventory_b_;
+  std::vector<PendingOrder> pending_orders_;
+};
 
-#endif // MODSIM_STORE_STORE_SIMULATION_H_
+}  // namespace store
+
+#endif  // MODSIM_STORE_STORE_SIMULATION_H_

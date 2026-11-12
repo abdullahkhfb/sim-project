@@ -1,56 +1,56 @@
-// src/store/store_experiment.cc
-
 #include "store/store_experiment.h"
 
 #include <utility>
+#include <vector>
 
 #include "store/store_simulation.h"
 
-namespace store
-{
+namespace store {
 
-    StoreExperiment::StoreExperiment(StoreConfig config, std::uint64_t base_seed)
-        : config_(std::move(config)), base_seed_(base_seed) {}
+StoreExperiment::StoreExperiment(StoreConfig config, uint64_t base_seed)
+    : config_(std::move(config)), base_seed_(base_seed) {}
 
-    std::vector<SweepPoint> StoreExperiment::RunSweep(
-        const std::vector<int> &n_values, const std::vector<int> &a_values,
-        const std::vector<int> &b_values, int replications, int run_days)
-    {
+StoreAggregate StoreExperiment::Run(const StorePolicy& policy, int replications,
+                                    int run_days) const {
+  StoreConfig config = config_;
+  config.policy = policy;
 
-        std::vector<SweepPoint> results;
+  StoreAggregate aggregate;
+  for (int r = 0; r < replications; ++r) {
+    StoreSimulation simulation(config, base_seed_ + static_cast<uint64_t>(r));
+    simulation.Start();
+    simulation.Run(run_days);
+    const StoreStats& stats = simulation.stats();
 
-        // triple nested loop to test all combinations.
-        for (int n : n_values)
-        {
-            for (int mA : a_values)
-            {
-                for (int mB : b_values)
-                {
-                    // overwrite the policy in our config.
-                    config_.policy.review_period_n = n;
-                    config_.policy.order_quantity_a = mA;
-                    config_.policy.order_quantity_b = mB;
+    aggregate.profit.Add(stats.total_profit);
+    aggregate.ending_inventory_a.Add(stats.AverageEndingInventoryA());
+    aggregate.ending_inventory_b.Add(stats.AverageEndingInventoryB());
+    aggregate.lost_sales_a.Add(stats.lost_sales_a);
+    aggregate.lost_sales_b.Add(stats.lost_sales_b);
+    aggregate.demand_a.Merge(stats.demand_a);
+    aggregate.demand_b.Merge(stats.demand_b);
+    aggregate.lead_time.Merge(stats.lead_time);
+  }
+  return aggregate;
+}
 
-                    core::WelfordSum profit_accumulator;
-
-                    // run multiple replications.
-                    for (int r = 0; r < replications; ++r)
-                    {
-                        StoreSimulation sim(config_, base_seed_ + r);
-                        sim.Start();
-                        sim.Run(run_days);
-
-                        profit_accumulator.Add(sim.stats().total_profit);
-                    }
-
-                    results.push_back({n, mA, mB,
-                                       profit_accumulator.mean(),
-                                       profit_accumulator.ConfidenceInterval95()});
-                }
-            }
-        }
-
-        return results;
+std::vector<SweepPoint> StoreExperiment::RunSweep(
+    const std::vector<int>& review_periods,
+    const std::vector<int>& order_up_to_a,
+    const std::vector<int>& order_up_to_b, int replications,
+    int run_days) const {
+  std::vector<SweepPoint> points;
+  for (int n : review_periods) {
+    for (int a : order_up_to_a) {
+      for (int b : order_up_to_b) {
+        const StorePolicy policy{n, a, b};
+        const StoreAggregate aggregate = Run(policy, replications, run_days);
+        points.push_back({policy, aggregate.profit.mean(),
+                          aggregate.profit.ConfidenceInterval95()});
+      }
     }
+  }
+  return points;
+}
 
-} // namespace store
+}  // namespace store

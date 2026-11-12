@@ -1,30 +1,39 @@
-// src/core/statistics.h
+// Running sample statistics.
 
 #ifndef MODSIM_CORE_STATISTICS_H_
 #define MODSIM_CORE_STATISTICS_H_
 
 #include <cstddef>
 
-namespace core
-{
+namespace core {
 
-    /// @brief accumulates mean and variance using Welford's algorithm.
+// Accumulates count, mean, sample variance and maximum with Welford's
+// algorithm.
+class WelfordSum {
+ public:
+  void Add(double x);
 
-    class WelfordSum
-    {
-    public:
-        void Add(double x);
-        std::size_t count() const { return count_; }
-        double mean() const { return mean_; }
-        double variance() const;
-        double ConfidenceInterval95() const;
+  // Adds all samples of `other`, as if each had been passed to Add.
+  void Merge(const WelfordSum& other);
 
-    private:
-        std::size_t count_ = 0;
-        double mean_ = 0.0;
-        double m2_ = 0.0;
-    };
+  std::size_t count() const { return count_; }
+  double mean() const { return mean_; }
+  double max() const { return max_; }
 
-} // namespace core
+  // Returns the unbiased sample variance, or 0 with fewer than two samples.
+  double variance() const;
 
-#endif // MODSIM_CORE_STATISTICS_H_
+  // Returns the half-width of the 95% confidence interval of the mean using
+  // Student's t distribution, or 0 with fewer than two samples.
+  double ConfidenceInterval95() const;
+
+ private:
+  std::size_t count_ = 0;
+  double mean_ = 0.0;
+  double m2_ = 0.0;
+  double max_ = 0.0;
+};
+
+}  // namespace core
+
+#endif  // MODSIM_CORE_STATISTICS_H_

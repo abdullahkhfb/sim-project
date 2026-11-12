@@ -1,17 +1,24 @@
 #include "core/theory_check.h"
+
+#include <cmath>
 #include <iomanip>
-#include <iostream>
+#include <string>
 
-namespace core
-{
+namespace core {
 
-    void PrintTheoryCheck(const std::string &name, double theoretical,
-                          const WelfordSum &experimental)
-    {
-        std::cout << std::left << std::setw(20) << name
-                  << " | Theoretical: " << std::fixed << std::setprecision(2) << theoretical
-                  << " | Experimental: " << experimental.mean()
-                  << " ± " << experimental.ConfidenceInterval95() << "\n";
-    }
+bool MatchesTheory(double theoretical, const WelfordSum& experimental) {
+  return std::abs(experimental.mean() - theoretical) <=
+         experimental.ConfidenceInterval95();
+}
 
-} // namespace core
+void PrintTheoryCheck(std::ostream& out, const std::string& name,
+                      double theoretical, const WelfordSum& experimental) {
+  out << std::left << std::setw(28) << name << std::right << std::fixed
+      << std::setprecision(3) << " theoretical " << std::setw(7) << theoretical
+      << "  experimental " << std::setw(7) << experimental.mean() << " +/- "
+      << experimental.ConfidenceInterval95() << "  "
+      << (MatchesTheory(theoretical, experimental) ? "match" : "NO MATCH")
+      << "\n";
+}
+
+}  // namespace core

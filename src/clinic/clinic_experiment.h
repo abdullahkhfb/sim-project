@@ -1,65 +1,65 @@
-// src/clinic/clinic_experiment.h
-//
-// runs multiple replications of the clinic simulation and aggregates results.
+// Independent replications of the clinic simulation.
 
 #ifndef MODSIM_CLINIC_CLINIC_EXPERIMENT_H_
 #define MODSIM_CLINIC_CLINIC_EXPERIMENT_H_
 
 #include <cstdint>
+#include <vector>
 
 #include "clinic/clinic_config.h"
 #include "core/statistics.h"
 
-namespace clinic
-{
+namespace clinic {
 
-    /// @brief holds aggregated statistics across multiple replications.
+// The sampled times (inter-arrival, nurse and examination) pool every sample
+// of every replication, so their means estimate the theoretical means without
+// the bias that averaging per-run means of time-truncated runs would have.
+// Every other WelfordSum holds one observation per replication: that
+// replication's mean, maximum or fraction.
+struct ClinicAggregate {
+  core::WelfordSum interarrival;
+  core::WelfordSum nurse_service_middle_age;
+  core::WelfordSum nurse_service_elderly;
+  core::WelfordSum exam_time_middle_age;
+  core::WelfordSum exam_time_elderly;
 
-    struct ClinicAggregate
-    {
-        core::WelfordSum exam_middle;
-        core::WelfordSum exam_elderly;
+  core::WelfordSum wait_nurse_middle_age;
+  core::WelfordSum wait_nurse_elderly;
+  core::WelfordSum wait_doctor_middle_age;
+  core::WelfordSum wait_doctor_elderly;
+  core::WelfordSum wait_total_middle_age;
+  core::WelfordSum wait_total_elderly;
+  core::WelfordSum wait_total_all;
 
-        core::WelfordSum wait_nurse_middle;
-        core::WelfordSum wait_nurse_elderly;
-        core::WelfordSum wait_doctor_middle;
-        core::WelfordSum wait_doctor_elderly;
+  core::WelfordSum max_queue_nurse;
+  core::WelfordSum max_queue_doctor_a;
+  core::WelfordSum max_queue_doctor_b;
 
-        core::WelfordSum max_queue_nurse;
-        core::WelfordSum max_queue_doctor_a;
-        core::WelfordSum max_queue_doctor_b;
+  core::WelfordSum probability_wait_nurse;
+  core::WelfordSum probability_wait_doctor_a;
+  core::WelfordSum probability_wait_doctor_b;
 
-        // idle fractions are stored as percentages (0.0 to 100.0).
-        core::WelfordSum idle_nurse;
-        core::WelfordSum idle_doctor_a;
-        core::WelfordSum idle_doctor_b;
+  // Fractions of the run length, in [0, 1].
+  core::WelfordSum idle_nurse;
+  std::vector<core::WelfordSum> idle_doctor;  // Indexed from doctor A.
 
-        core::WelfordSum balked_count;
-        core::WelfordSum total_patients;
-    };
+  core::WelfordSum balked_count;
+  core::WelfordSum total_patients;
+};
 
-    /// @brief Manages the execution of multiple independent simulation runs.
-    class ClinicExperiment
-    {
-    public:
-        /// @brief constructs the experiment.
-        /// @param config the clinic configuration.
-        /// @param base_seed the starting seed.
+class ClinicExperiment {
+ public:
+  ClinicExperiment(ClinicConfig config, uint64_t base_seed);
 
-        ClinicExperiment(ClinicConfig config, std::uint64_t base_seed);
+  // Runs `replications` simulations of `run_length` minutes, replication r
+  // seeded with base_seed + r, and aggregates their statistics.
+  ClinicAggregate Run(int replications, double run_length) const;
 
-        /// @brief runs R independent replications and aggregates the results.
-        /// @param replications the number of runs.
-        /// @param run_length the length of each run in minutes.
-        /// @return the aggregated statistics.
+ private:
+  ClinicConfig config_;
+  uint64_t base_seed_;
+};
 
-        ClinicAggregate Run(int replications, double run_length);
+}  // namespace clinic
 
-    private:
-        ClinicConfig config_;
-        std::uint64_t base_seed_;
-    };
-
-} // namespace clinic
-
-#endif // MODSIM_CLINIC_CLINIC_EXPERIMENT_H_
+#endif  // MODSIM_CLINIC_CLINIC_EXPERIMENT_H_

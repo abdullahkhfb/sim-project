@@ -1,4 +1,4 @@
-// src/store/store_config.h
+// Configuration and probability tables of the electric appliance store model.
 
 #ifndef MODSIM_STORE_STORE_CONFIG_H_
 #define MODSIM_STORE_STORE_CONFIG_H_
@@ -6,45 +6,41 @@
 #include <cstdint>
 
 #include "core/discrete_distribution.h"
-#include "core/random.h"
 
-namespace store
-{
+namespace store {
 
-    /// @brief defines the parameters for the store's inventory policy.
+// Every `review_period_n` days, at the close of business, the store orders
+// enough units to bring its inventory position (on hand plus on order) up to
+// `order_up_to_a` and `order_up_to_b`, as far as the shelf space allows.
+// Space is given to product A first.
+struct StorePolicy {
+  int review_period_n = 4;
+  int order_up_to_a = 160;
+  int order_up_to_b = 40;
+};
 
-    struct StorePolicy
-    {
-        int review_period_n = 4;    ///< review inventory every n days.
-        int order_quantity_a = 160; ///< target order quantity for product a.
-        int order_quantity_b = 40;  ///< target order quantity for product b.
-    };
+// An order placed at the close of day d with lead time L is received at the
+// beginning of day d + L.
+struct StoreConfig {
+  core::DiscreteDistribution demand_a;
+  core::DiscreteDistribution demand_b;
+  core::DiscreteDistribution lead_time;
+  int capacity_cubic_feet = 300;
+  int footprint_a = 1;
+  int footprint_b = 4;
+  double profit_a = 20.0;
+  double profit_b = 80.0;
+  int initial_inventory_a = 100;
+  int initial_inventory_b = 20;
+  StorePolicy policy{};
+};
 
-    /// @brief all configuration parameters for the store simulation.
+// Builds the store tables. With ProbabilitySource::kSpecification the
+// probabilities are those of the project description; with kRandom they are
+// drawn from a generator seeded with `seed`. The outcomes are always those of
+// the project description.
+StoreConfig MakeStoreConfig(core::ProbabilitySource source, uint64_t seed);
 
-    struct StoreConfig
-    {
-        core::DiscreteDistribution demand_a;
-        core::DiscreteDistribution demand_b;
-        core::DiscreteDistribution lead_time;
+}  // namespace store
 
-        int max_capacity_cubic_feet = 300;
-        int footprint_a = 1; ///< space taken by product a (1 ft^3).
-        int footprint_b = 4; ///< space taken by product b (4 ft^3).
-
-        double profit_a = 20.0; ///< net profit per unit of a.
-        double profit_b = 80.0; ///< net profit per unit of b.
-
-        StorePolicy policy;
-    };
-
-    /// @brief builds the configuration for a store simulation.
-    /// @param seed the seed for the RNG used to generate probabilities.
-    /// @param randomize_probabilities whether to use random weights.
-    /// @return a StoreConfig.
-    StoreConfig MakeDefaultConfig(std::uint64_t seed,
-                                  bool randomize_probabilities = true);
-
-} // namespace store
-
-#endif // MODSIM_STORE_STORE_CONFIG_H_
+#endif  // MODSIM_STORE_STORE_CONFIG_H_
