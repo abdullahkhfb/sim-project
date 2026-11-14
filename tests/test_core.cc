@@ -141,6 +141,35 @@ TEST(DiscreteDistributionDeathTest, InvalidTableTerminates) {
   EXPECT_DEATH(DiscreteDistribution({1.0, 2.0}, {0.6, 0.6}), "invalid");
 }
 
+TEST(RandomOutcomesTest, DistinctSortedIntegersInRange) {
+  Random rng(17);
+  std::set<double> seen;
+  for (int i = 0; i < 2000; ++i) {
+    const Values v = RandomOutcomes(4, 1, 15, rng);
+    ASSERT_EQ(v.size(), 4u);
+    for (std::size_t j = 0; j < v.size(); ++j) {
+      ASSERT_GE(v[j], 1.0);
+      ASSERT_LE(v[j], 15.0);
+      ASSERT_EQ(v[j], std::floor(v[j]));
+      if (j > 0) {
+        ASSERT_GT(v[j], v[j - 1]);
+      }
+      seen.insert(v[j]);
+    }
+  }
+  EXPECT_EQ(seen.size(), 15u);  // Every value in the range is reachable.
+}
+
+TEST(RandomOutcomesTest, FullRangeReturnsEveryValue) {
+  Random rng(1);
+  EXPECT_EQ(RandomOutcomes(3, 4, 6, rng), (Values{4, 5, 6}));
+}
+
+TEST(RandomOutcomesDeathTest, TooManyOutcomesTerminates) {
+  Random rng(1);
+  EXPECT_DEATH(RandomOutcomes(4, 1, 3, rng), "distinct");
+}
+
 TEST(RandomProbabilitiesTest, SumToOneAndStrictlyPositive) {
   Random rng(123);
   for (int size : {1, 3, 4, 5}) {

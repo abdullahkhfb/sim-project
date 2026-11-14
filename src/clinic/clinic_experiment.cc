@@ -46,6 +46,9 @@ ClinicAggregate ClinicExperiment::Run(int replications,
     AddMean(stats.wait_total_middle_age, aggregate.wait_total_middle_age);
     AddMean(stats.wait_total_elderly, aggregate.wait_total_elderly);
     AddMean(stats.wait_total_all, aggregate.wait_total_all);
+    if (stats.wait_total_all.count() > 0) {
+      aggregate.run_wait_total_all.push_back(stats.wait_total_all.mean());
+    }
 
     aggregate.max_queue_nurse.Add(stats.nurse_queue.max_length);
     aggregate.max_queue_doctor_a.Add(stats.doctor_a_queue.max_length);

@@ -15,7 +15,7 @@ namespace cli {
 inline const char* SourceName(core::ProbabilitySource source) {
   return source == core::ProbabilitySource::kSpecification
              ? "project specification"
-             : "random probabilities";
+             : "random tables";
 }
 
 inline void PrintHeading(std::ostream& out, const std::string& title) {

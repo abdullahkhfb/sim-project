@@ -61,6 +61,26 @@ double DiscreteDistribution::Sample(Random& rng) const {
   return values_[static_cast<std::size_t>(it - cdf_.begin())];
 }
 
+std::vector<double> RandomOutcomes(int count, int low, int high, Random& rng) {
+  if (count < 1 || count > high - low + 1) {
+    Die("RandomOutcomes: cannot draw that many distinct outcomes");
+  }
+  std::vector<double> candidates;
+  for (int x = low; x <= high; ++x) {
+    candidates.push_back(x);
+  }
+  std::vector<double> outcomes;
+  for (int i = 0; i < count; ++i) {
+    const int remaining = static_cast<int>(candidates.size());
+    const int pick =
+        std::min(remaining - 1, static_cast<int>(rng.Uniform01() * remaining));
+    outcomes.push_back(candidates[static_cast<std::size_t>(pick)]);
+    candidates.erase(candidates.begin() + pick);
+  }
+  std::sort(outcomes.begin(), outcomes.end());
+  return outcomes;
+}
+
 std::vector<double> RandomProbabilities(int size, Random& rng) {
   std::vector<double> probabilities(size);
   double sum = 0.0;

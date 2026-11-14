@@ -35,10 +35,10 @@ struct StoreConfig {
   StorePolicy policy{};
 };
 
-// Builds the store tables. With ProbabilitySource::kSpecification the
-// probabilities are those of the project description; with kRandom they are
-// drawn from a generator seeded with `seed`. The outcomes are always those of
-// the project description.
+// Builds the store tables. With ProbabilitySource::kSpecification the tables
+// are those of the project description. With kRandom every table keeps its
+// number of outcomes but gets new random outcomes (distinct integer units or
+// days) and random probabilities, drawn from a generator seeded with `seed`.
 StoreConfig MakeStoreConfig(core::ProbabilitySource source, uint64_t seed);
 
 }  // namespace store

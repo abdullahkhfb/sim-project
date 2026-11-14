@@ -45,6 +45,10 @@ struct ClinicAggregate {
 
   core::WelfordSum balked_count;
   core::WelfordSum total_patients;
+
+  // The mean total waiting time of all patients in each replication that
+  // examined at least one patient, in replication order.
+  std::vector<double> run_wait_total_all;
 };
 
 class ClinicExperiment {

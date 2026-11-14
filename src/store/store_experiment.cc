@@ -23,6 +23,7 @@ StoreAggregate StoreExperiment::Run(const StorePolicy& policy, int replications,
     const StoreStats& stats = simulation.stats();
 
     aggregate.profit.Add(stats.total_profit);
+    aggregate.run_profit.push_back(stats.total_profit);
     aggregate.ending_inventory_a.Add(stats.AverageEndingInventoryA());
     aggregate.ending_inventory_b.Add(stats.AverageEndingInventoryB());
     aggregate.lost_sales_a.Add(stats.lost_sales_a);

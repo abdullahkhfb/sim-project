@@ -10,6 +10,7 @@
 #include "core/theory_check.h"
 #include "store/store_config.h"
 #include "store/store_experiment.h"
+#include "study/store_study.h"
 
 namespace cli {
 
@@ -33,16 +34,6 @@ void PrintSweepPoint(std::ostream& out, const store::SweepPoint& point) {
   PrintPolicy(out, point.policy);
   out << "  profit " << std::fixed << std::setprecision(0) << std::setw(8)
       << point.mean_profit << " +/- " << point.ci95_profit << "\n";
-}
-
-// Orders by profit; equal profit favours the policy that stocks less.
-bool MoreProfitable(const store::SweepPoint& lhs,
-                    const store::SweepPoint& rhs) {
-  if (lhs.mean_profit != rhs.mean_profit) {
-    return lhs.mean_profit > rhs.mean_profit;
-  }
-  return lhs.policy.order_up_to_a + 4 * lhs.policy.order_up_to_b <
-         rhs.policy.order_up_to_a + 4 * rhs.policy.order_up_to_b;
 }
 
 void PrintBaseline(std::ostream& out, const store::StoreConfig& config,
@@ -81,7 +72,7 @@ void PrintReviewPeriods(std::ostream& out,
     PrintSweepPoint(out, point);
   }
   const store::SweepPoint& best =
-      *std::min_element(points.begin(), points.end(), MoreProfitable);
+      *std::min_element(points.begin(), points.end(), study::MoreProfitable);
   out << "  best review period: N = " << best.policy.review_period_n << "\n";
 }
 
@@ -98,7 +89,7 @@ void PrintOrderLevels(std::ostream& out,
   std::vector<store::SweepPoint> points =
       experiment.RunSweep({baseline.review_period_n}, levels_a, levels_b,
                           kSweepReplications, kRunDays);
-  std::sort(points.begin(), points.end(), MoreProfitable);
+  std::sort(points.begin(), points.end(), study::MoreProfitable);
 
   out << "  best " << kTopPolicies << " of " << points.size()
       << " combinations (" << kSweepReplications << " replications each)\n";

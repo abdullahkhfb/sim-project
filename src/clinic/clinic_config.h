@@ -32,10 +32,10 @@ struct ClinicConfig {
   int num_doctors = 2;
 };
 
-// Builds the clinic tables. With ProbabilitySource::kSpecification the
-// probabilities are those of the project description; with kRandom they are
-// drawn from a generator seeded with `seed`. The outcomes are always those of
-// the project description.
+// Builds the clinic tables. With ProbabilitySource::kSpecification the tables
+// are those of the project description. With kRandom every table keeps its
+// number of outcomes but gets new random outcomes (distinct integer minutes)
+// and random probabilities, drawn from a generator seeded with `seed`.
 ClinicConfig MakeClinicConfig(core::ProbabilitySource source, uint64_t seed);
 
 }  // namespace clinic

@@ -1,0 +1,204 @@
+
+========================================================================
+Problem 1: Medical Clinic (project specification)
+========================================================================
+  Time between arrivals (min): 2 (0.15), 5 (0.25), 7 (0.30), 10 (0.30)
+  Middle-age examination (min): 5 (0.20), 7 (0.40), 10 (0.40)
+  Elderly examination (min): 7 (0.20), 10 (0.50), 15 (0.30)
+  500 replications of 480 minutes, mean +/- 95% confidence interval
+
+1. Average examination time (min)
+  middle-age patients                   7.792 +/- 0.024
+  elderly patients                     10.870 +/- 0.055
+
+2. Average waiting time (min)
+  nurse queue, middle-age               0.108 +/- 0.007
+  nurse queue, elderly                  0.103 +/- 0.010
+  doctor queue, middle-age              0.693 +/- 0.039
+  doctor queue, elderly                 3.131 +/- 0.171
+  all queues, middle-age patients       0.801 +/- 0.042
+  all queues, elderly patients          3.232 +/- 0.175
+  all queues, all patients              1.557 +/- 0.074
+
+3. Maximum queue length (patients)
+  nurse                                 0.976 +/- 0.027
+  doctor A (middle-age)                 1.626 +/- 0.058
+  doctor B (elderly)                    1.702 +/- 0.065
+
+4. Probability that a patient waits (%)
+  nurse queue                           5.255 +/- 0.281
+  doctor A queue                       18.350 +/- 0.684
+  doctor B queue                       45.477 +/- 1.218
+
+5. Portion of idle time (%)
+  nurse                                60.818 +/- 0.211
+  doctor A                             37.518 +/- 0.409
+  doctor B                             33.155 +/- 0.646
+  patients who balked per run           0.002 +/- 0.004
+
+6. Theoretical vs experimental service times (min)
+  exam, middle-age           theoretical   7.800  experimental   7.792 +/- 0.024  match
+  exam, elderly              theoretical  10.900  experimental  10.870 +/- 0.055  match
+  nurse, middle-age          theoretical   2.000  experimental   2.000 +/- 0.000  match
+  nurse, elderly             theoretical   4.000  experimental   4.000 +/- 0.000  match
+
+7. Theoretical vs experimental inter-arrival time (min)
+  time between arrivals      theoretical   6.650  experimental   6.659 +/- 0.028  match
+
+8. Effect of a third doctor on waiting time (min)
+                                    2 doctors 3 doctors    change
+  doctor queue, middle-age              0.693     0.028    -0.665
+  doctor queue, elderly                 3.131     2.693    -0.438
+  all queues, middle-age patients       0.801     0.138    -0.663
+  all queues, elderly patients          3.232     2.794    -0.438
+  all queues, all patients              1.557     0.968    -0.589
+
+========================================================================
+Problem 2: Electric Appliance Store (project specification)
+========================================================================
+  Product A daily demand (units): 5 (0.05), 10 (0.10), 15 (0.25), 20 (0.30), 25 (0.30)
+  Product B daily demand (units): 3 (0.50), 4 (0.35), 5 (0.15)
+  Lead time (days): 1 (0.40), 2 (0.35), 3 (0.25)
+  baseline policy N =  4, mA = 160, mB =  40, 100 replications of 365 days, mean +/- 95% confidence interval
+
+1. Average ending inventory (units)
+  product A                            97.377 +/- 0.394
+  product B                            22.635 +/- 0.064
+
+2. Average net profit of the store (LE)
+  per 365 days                      241808.000 +/- 490.880
+  per day                             662.488 +/- 1.345
+  lost sales A per run (units)          3.850 +/- 1.694
+  lost sales B per run (units)          0.350 +/- 0.174
+
+3. Theoretical vs experimental daily demand (units)
+  product A                  theoretical  18.500  experimental  18.545 +/- 0.059  match
+  product B                  theoretical   3.650  experimental   3.648 +/- 0.007  match
+
+4. Theoretical vs experimental lead time (days)
+  lead time                  theoretical   1.850  experimental   1.843 +/- 0.016  match
+
+5. Review period N (mA = 160, mB = 40)
+  N =  1, mA = 160, mB =  40  profit   241866 +/- 667
+  N =  2, mA = 160, mB =  40  profit   242001 +/- 716
+  N =  3, mA = 160, mB =  40  profit   241756 +/- 787
+  N =  4, mA = 160, mB =  40  profit   241538 +/- 666
+  N =  5, mA = 160, mB =  40  profit   241121 +/- 693
+  N =  6, mA = 160, mB =  40  profit   239810 +/- 660
+  N =  7, mA = 160, mB =  40  profit   236757 +/- 564
+  N =  8, mA = 160, mB =  40  profit   230764 +/- 525
+  N =  9, mA = 160, mB =  40  profit   220544 +/- 658
+  N = 10, mA = 160, mB =  40  profit   208777 +/- 426
+  best review period: N = 2
+
+6. Order-up-to levels mA and mB (N = 4)
+  best 5 of 98 combinations (50 replications each)
+  N =  4, mA = 160, mB =  30  profit   241538 +/- 666
+  N =  4, mA = 180, mB =  30  profit   241538 +/- 666
+  N =  4, mA = 160, mB =  40  profit   241538 +/- 666
+  N =  4, mA = 180, mB =  40  profit   241538 +/- 666
+  N =  4, mA = 160, mB =  50  profit   241538 +/- 666
+  baseline:
+  N =  4, mA = 160, mB =  40  profit   241538 +/- 666
+
+========================================================================
+Problem 1: Medical Clinic (random tables)
+========================================================================
+  Time between arrivals (min): 5 (0.29), 8 (0.26), 11 (0.22), 13 (0.23)
+  Middle-age examination (min): 6 (0.07), 7 (0.47), 15 (0.45)
+  Elderly examination (min): 3 (0.46), 19 (0.24), 24 (0.30)
+  500 replications of 480 minutes, mean +/- 95% confidence interval
+
+1. Average examination time (min)
+  middle-age patients                  10.556 +/- 0.058
+  elderly patients                     13.061 +/- 0.211
+
+2. Average waiting time (min)
+  nurse queue, middle-age               0.000 +/- 0.000
+  nurse queue, elderly                  0.000 +/- 0.000
+  doctor queue, middle-age              0.864 +/- 0.063
+  doctor queue, elderly                 4.934 +/- 0.328
+  all queues, middle-age patients       0.864 +/- 0.063
+  all queues, elderly patients          4.934 +/- 0.328
+  all queues, all patients              2.139 +/- 0.142
+
+3. Maximum queue length (patients)
+  nurse                                 0.000 +/- 0.000
+  doctor A (middle-age)                 1.392 +/- 0.050
+  doctor B (elderly)                    1.726 +/- 0.067
+
+4. Probability that a patient waits (%)
+  nurse queue                           0.000 +/- 0.000
+  doctor A queue                       18.290 +/- 0.798
+  doctor B queue                       41.356 +/- 1.409
+
+5. Portion of idle time (%)
+  nurse                                70.766 +/- 0.167
+  doctor A                             39.917 +/- 0.463
+  doctor B                             35.978 +/- 0.807
+  patients who balked per run           0.004 +/- 0.006
+
+6. Theoretical vs experimental service times (min)
+  exam, middle-age           theoretical  10.545  experimental  10.556 +/- 0.058  match
+  exam, elderly              theoretical  13.057  experimental  13.061 +/- 0.211  match
+  nurse, middle-age          theoretical   2.000  experimental   2.000 +/- 0.000  match
+  nurse, elderly             theoretical   4.000  experimental   4.000 +/- 0.000  match
+
+7. Theoretical vs experimental inter-arrival time (min)
+  time between arrivals      theoretical   8.943  experimental   8.947 +/- 0.037  match
+
+8. Effect of a third doctor on waiting time (min)
+                                    2 doctors 3 doctors    change
+  doctor queue, middle-age              0.864     0.017    -0.846
+  doctor queue, elderly                 4.934     4.057    -0.878
+  all queues, middle-age patients       0.864     0.017    -0.846
+  all queues, elderly patients          4.934     4.057    -0.878
+  all queues, all patients              2.139     1.283    -0.855
+
+========================================================================
+Problem 2: Electric Appliance Store (random tables)
+========================================================================
+  Product A daily demand (units): 10 (0.21), 13 (0.18), 20 (0.20), 27 (0.06), 32 (0.36)
+  Product B daily demand (units): 3 (0.35), 7 (0.43), 10 (0.22)
+  Lead time (days): 1 (0.37), 3 (0.42), 4 (0.21)
+  baseline policy N =  4, mA = 160, mB =  40, 100 replications of 365 days, mean +/- 95% confidence interval
+
+1. Average ending inventory (units)
+  product A                            75.996 +/- 0.611
+  product B                            12.981 +/- 0.122
+
+2. Average net profit of the store (LE)
+  per 365 days                      315166.200 +/- 849.164
+  per day                             863.469 +/- 2.326
+  lost sales A per run (units)        137.790 +/- 11.431
+  lost sales B per run (units)        250.340 +/- 7.186
+
+3. Theoretical vs experimental daily demand (units)
+  product A                  theoretical  21.292  experimental  21.365 +/- 0.093  match
+  product B                  theoretical   6.245  experimental   6.232 +/- 0.027  match
+
+4. Theoretical vs experimental lead time (days)
+  lead time                  theoretical   2.480  experimental   2.473 +/- 0.024  match
+
+5. Review period N (mA = 160, mB = 40)
+  N =  1, mA = 160, mB =  40  profit   338177 +/- 1447
+  N =  2, mA = 160, mB =  40  profit   335755 +/- 1411
+  N =  3, mA = 160, mB =  40  profit   326816 +/- 1487
+  N =  4, mA = 160, mB =  40  profit   314807 +/- 971
+  N =  5, mA = 160, mB =  40  profit   300508 +/- 1087
+  N =  6, mA = 160, mB =  40  profit   283431 +/- 1147
+  N =  7, mA = 160, mB =  40  profit   267120 +/- 1078
+  N =  8, mA = 160, mB =  40  profit   249451 +/- 794
+  N =  9, mA = 160, mB =  40  profit   230678 +/- 706
+  N = 10, mA = 160, mB =  40  profit   213205 +/- 487
+  best review period: N = 1
+
+6. Order-up-to levels mA and mB (N = 4)
+  best 5 of 98 combinations (50 replications each)
+  N =  4, mA = 140, mB =  40  profit   319341 +/- 1019
+  N =  4, mA = 140, mB =  50  profit   319341 +/- 1019
+  N =  4, mA = 140, mB =  60  profit   319341 +/- 1019
+  N =  4, mA = 140, mB =  70  profit   319341 +/- 1019
+  N =  4, mA = 120, mB =  50  profit   316473 +/- 1126
+  baseline:
+  N =  4, mA = 160, mB =  40  profit   314807 +/- 971

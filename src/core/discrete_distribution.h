@@ -12,7 +12,7 @@ namespace core {
 // Where the probabilities of a model's tables come from.
 enum class ProbabilitySource {
   kSpecification,  // The tables given in the project description.
-  kRandom,         // Weights drawn from a seeded generator.
+  kRandom,         // Outcomes and probabilities drawn from a seeded generator.
 };
 
 // Samples from a table of outcomes and their probabilities and reports the
@@ -43,6 +43,10 @@ class DiscreteDistribution {
   double theoretical_mean_ = 0.0;
   double theoretical_variance_ = 0.0;
 };
+
+// Returns `count` distinct integers drawn uniformly from [low, high], in
+// increasing order. Requires count <= high - low + 1.
+std::vector<double> RandomOutcomes(int count, int low, int high, Random& rng);
 
 // Returns `size` strictly positive probabilities summing to 1, built from
 // weights drawn uniformly from [0.1, 1) with `rng`.

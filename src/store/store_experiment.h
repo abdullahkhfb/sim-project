@@ -22,6 +22,9 @@ struct StoreAggregate {
   core::WelfordSum demand_a;
   core::WelfordSum demand_b;
   core::WelfordSum lead_time;
+
+  // The net profit of each replication, in replication order.
+  std::vector<double> run_profit;
 };
 
 struct SweepPoint {

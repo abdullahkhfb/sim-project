@@ -76,26 +76,40 @@ TEST(StoreConfigTest, SpecificationTheoreticalMeans) {
   EXPECT_NEAR(config.lead_time.theoretical_mean(), 1.85, 1e-12);
 }
 
-TEST(StoreConfigTest, RandomKeepsOutcomesAndDrawsValidProbabilities) {
+// Checks that `d` has `size` strictly increasing integer outcomes inside
+// [low, high] and probabilities that are positive and sum to 1.
+void ExpectRandomTable(const DiscreteDistribution& d, std::size_t size,
+                       double low, double high) {
+  ASSERT_EQ(d.values().size(), size);
+  double sum = 0.0;
+  for (std::size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(d.values()[i], std::floor(d.values()[i]));
+    EXPECT_GE(d.values()[i], low);
+    EXPECT_LE(d.values()[i], high);
+    if (i > 0) {
+      EXPECT_GT(d.values()[i], d.values()[i - 1]);
+    }
+    EXPECT_GT(d.probabilities()[i], 0.0);
+    sum += d.probabilities()[i];
+  }
+  EXPECT_NEAR(sum, 1.0, 1e-12);
+}
+
+TEST(StoreConfigTest, RandomRandomisesOutcomesAndProbabilities) {
   const StoreConfig spec =
       MakeStoreConfig(ProbabilitySource::kSpecification, 0);
-  for (uint64_t seed : {1, 2, 3}) {
+  bool outcomes_differ = false;
+  for (uint64_t seed : {1, 2, 3, 4, 5}) {
     const StoreConfig random =
         MakeStoreConfig(ProbabilitySource::kRandom, seed);
-    EXPECT_EQ(random.demand_a.values(), spec.demand_a.values());
-    EXPECT_EQ(random.demand_b.values(), spec.demand_b.values());
-    EXPECT_EQ(random.lead_time.values(), spec.lead_time.values());
-    for (const DiscreteDistribution* d :
-         {&random.demand_a, &random.demand_b, &random.lead_time}) {
-      double sum = 0.0;
-      for (double p : d->probabilities()) {
-        EXPECT_GT(p, 0.0);
-        sum += p;
-      }
-      EXPECT_NEAR(sum, 1.0, 1e-12);
-    }
+    ExpectRandomTable(random.demand_a, 5, 1, 40);
+    ExpectRandomTable(random.demand_b, 3, 1, 10);
+    ExpectRandomTable(random.lead_time, 3, 1, 5);
     EXPECT_NE(random.demand_a.probabilities(), spec.demand_a.probabilities());
+    outcomes_differ =
+        outcomes_differ || random.demand_a.values() != spec.demand_a.values();
   }
+  EXPECT_TRUE(outcomes_differ);
 }
 
 TEST(StoreConfigTest, RandomProbabilitiesDependOnlyOnSeed) {
@@ -104,6 +118,7 @@ TEST(StoreConfigTest, RandomProbabilitiesDependOnlyOnSeed) {
   const StoreConfig c = MakeStoreConfig(ProbabilitySource::kRandom, 6);
   EXPECT_EQ(a.demand_a.probabilities(), b.demand_a.probabilities());
   EXPECT_EQ(a.lead_time.probabilities(), b.lead_time.probabilities());
+  EXPECT_EQ(a.demand_a.values(), b.demand_a.values());
   EXPECT_NE(a.demand_a.probabilities(), c.demand_a.probabilities());
 }
 
@@ -285,7 +300,7 @@ void ExpectSamplesMatchTables(const StoreConfig& base, uint64_t seed) {
   const auto expect_near_theory = [](const core::WelfordSum& observed,
                                      const DiscreteDistribution& table,
                                      const char* name) {
-    ASSERT_GT(observed.count(), 1000u) << name;
+    ASSERT_GT(observed.count(), 300u) << name;
     const double tolerance =
         5.0 * std::sqrt(table.theoretical_variance() / observed.count());
     EXPECT_NEAR(observed.mean(), table.theoretical_mean(), tolerance) << name;
@@ -330,6 +345,19 @@ TEST(StoreExperimentTest, ReplicationsAreReproducibleAndCounted) {
   EXPECT_EQ(a.profit.count(), 20u);
   EXPECT_EQ(a.profit.mean(), b.profit.mean());
   EXPECT_GT(a.profit.variance(), 0.0);
+}
+
+TEST(StoreExperimentTest, PerRunProfitsMatchTheAggregate) {
+  const StoreConfig config =
+      MakeStoreConfig(ProbabilitySource::kSpecification, 0);
+  const StoreAggregate a =
+      StoreExperiment(config, 5).Run(StorePolicy{4, 160, 40}, 20, 365);
+  ASSERT_EQ(a.run_profit.size(), 20u);
+  double sum = 0.0;
+  for (double profit : a.run_profit) {
+    sum += profit;
+  }
+  EXPECT_NEAR(sum / 20.0, a.profit.mean(), 1e-6);
 }
 
 TEST(StoreExperimentTest, BaselinePolicyResultsAreWithinPhysicalBounds) {

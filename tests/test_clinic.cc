@@ -72,28 +72,41 @@ TEST(ClinicConfigTest, SpecificationTheoreticalMeans) {
   EXPECT_NEAR(config.exam_elderly.theoretical_mean(), 10.9, 1e-12);
 }
 
-TEST(ClinicConfigTest, RandomKeepsOutcomesAndDrawsValidProbabilities) {
+// Checks that `d` has `size` strictly increasing integer outcomes inside
+// [low, high] and probabilities that are positive and sum to 1.
+void ExpectRandomTable(const DiscreteDistribution& d, std::size_t size,
+                       double low, double high) {
+  ASSERT_EQ(d.values().size(), size);
+  double sum = 0.0;
+  for (std::size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(d.values()[i], std::floor(d.values()[i]));
+    EXPECT_GE(d.values()[i], low);
+    EXPECT_LE(d.values()[i], high);
+    if (i > 0) {
+      EXPECT_GT(d.values()[i], d.values()[i - 1]);
+    }
+    EXPECT_GT(d.probabilities()[i], 0.0);
+    sum += d.probabilities()[i];
+  }
+  EXPECT_NEAR(sum, 1.0, 1e-12);
+}
+
+TEST(ClinicConfigTest, RandomRandomisesOutcomesAndProbabilities) {
   const ClinicConfig spec =
       MakeClinicConfig(ProbabilitySource::kSpecification, 0);
-  for (uint64_t seed : {1, 2, 3}) {
+  bool outcomes_differ = false;
+  for (uint64_t seed : {1, 2, 3, 4, 5}) {
     const ClinicConfig random =
         MakeClinicConfig(ProbabilitySource::kRandom, seed);
-    EXPECT_EQ(random.interarrival.values(), spec.interarrival.values());
-    EXPECT_EQ(random.exam_middle_age.values(), spec.exam_middle_age.values());
-    EXPECT_EQ(random.exam_elderly.values(), spec.exam_elderly.values());
-    for (const DiscreteDistribution* d :
-         {&random.interarrival, &random.exam_middle_age,
-          &random.exam_elderly}) {
-      double sum = 0.0;
-      for (double p : d->probabilities()) {
-        EXPECT_GT(p, 0.0);
-        sum += p;
-      }
-      EXPECT_NEAR(sum, 1.0, 1e-12);
-    }
+    ExpectRandomTable(random.interarrival, 4, 1, 15);
+    ExpectRandomTable(random.exam_middle_age, 3, 2, 20);
+    ExpectRandomTable(random.exam_elderly, 3, 2, 25);
     EXPECT_NE(random.interarrival.probabilities(),
               spec.interarrival.probabilities());
+    outcomes_differ = outcomes_differ || random.interarrival.values() !=
+                                             spec.interarrival.values();
   }
+  EXPECT_TRUE(outcomes_differ);
 }
 
 TEST(ClinicConfigTest, RandomProbabilitiesDependOnlyOnSeed) {
@@ -102,6 +115,7 @@ TEST(ClinicConfigTest, RandomProbabilitiesDependOnlyOnSeed) {
   const ClinicConfig c = MakeClinicConfig(ProbabilitySource::kRandom, 6);
   EXPECT_EQ(a.interarrival.probabilities(), b.interarrival.probabilities());
   EXPECT_EQ(a.exam_elderly.probabilities(), b.exam_elderly.probabilities());
+  EXPECT_EQ(a.interarrival.values(), b.interarrival.values());
   EXPECT_NE(a.interarrival.probabilities(), c.interarrival.probabilities());
 }
 
@@ -348,7 +362,7 @@ void ExpectSamplesMatchTables(const ClinicConfig& config, uint64_t seed) {
   const auto expect_near_theory = [](const core::WelfordSum& observed,
                                      const DiscreteDistribution& table,
                                      const char* name) {
-    ASSERT_GT(observed.count(), 1000u) << name;
+    ASSERT_GT(observed.count(), 300u) << name;
     const double tolerance =
         5.0 * std::sqrt(table.theoretical_variance() / observed.count());
     EXPECT_NEAR(observed.mean(), table.theoretical_mean(), tolerance) << name;
@@ -388,6 +402,19 @@ TEST(ClinicExperimentTest, ReplicationsAreReproducibleAndCounted) {
   EXPECT_EQ(a.idle_doctor.size(), 2u);
   EXPECT_EQ(a.wait_total_all.mean(), b.wait_total_all.mean());
   EXPECT_GT(a.total_patients.variance(), 0.0);
+}
+
+TEST(ClinicExperimentTest, PerRunWaitsMatchTheAggregate) {
+  const ClinicConfig config =
+      MakeClinicConfig(ProbabilitySource::kSpecification, 0);
+  const ClinicAggregate a = ClinicExperiment(config, 5).Run(20, 480);
+  ASSERT_EQ(a.run_wait_total_all.size(), a.wait_total_all.count());
+  double sum = 0.0;
+  for (double wait : a.run_wait_total_all) {
+    sum += wait;
+  }
+  EXPECT_NEAR(sum / static_cast<double>(a.run_wait_total_all.size()),
+              a.wait_total_all.mean(), 1e-9);
 }
 
 TEST(ClinicExperimentTest, MeasuresStayInTheirRanges) {
